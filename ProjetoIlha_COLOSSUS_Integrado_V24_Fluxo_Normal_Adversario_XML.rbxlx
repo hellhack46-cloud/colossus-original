@@ -10494,7 +10494,6 @@ end
 local function countMiss(note, reason)
 	if failed or note.status == "resolved" or note.status == "missed" then return end
 	note.status = "missed"
-	sendMultiplayer("MISS",{lane=note.lane,timeMs=note.timeMs,sustainMs=note.sustainMs or 0})
 	misses += 1
 	judgedNotes += 1
 	combo = 0
@@ -10539,7 +10538,6 @@ local function scoreHit(note, deltaMs)
 
 	note.status = "hit"
 	note.hitGrade = grade
-	sendMultiplayer("HIT",{lane=note.lane,timeMs=note.timeMs,grade=grade,hell=note.typeCode==1,sustainMs=note.sustainMs or 0})
 
 	if note.isPlayer and playerPoseHitEvent and playerPoseHitEvent.Parent then
 		playerPoseHitEvent:Fire(note.lane, grade, note.typeCode == 1)
@@ -10585,7 +10583,6 @@ end
 local function breakHold(note)
 	if failed or note.status ~= "holding" then return end
 	note.status = "resolved"
-	sendMultiplayer("HOLD_BREAK",{lane=note.lane,timeMs=note.timeMs,sustainMs=note.sustainMs or 0})
 
 	health = math.max(0, health - PSYCH_MISS_HEALTH)
 	combo = 0
@@ -10600,7 +10597,6 @@ end
 local function completeHold(note)
 	if note.status ~= "holding" then return end
 	note.status = "resolved"
-	sendMultiplayer("HOLD_COMPLETE",{lane=note.lane,timeMs=note.timeMs,sustainMs=note.sustainMs or 0})
 	score += 150
 
 	showJudgement("HOLD!", Color3.fromRGB(194, 154, 255), combo)
@@ -11135,15 +11131,6 @@ local function processSustainSegments(note, elapsedMs, opponentSide)
 		if opponentSide then
 			opponentNoteHit(note.lane, true, note.set)
 		else
-			if multiplayerActive then
-				sendMultiplayer("HOLD_TICK",{
-					lane=note.lane,
-					timeMs=note.timeMs,
-					segmentTimeMs=segment.tickTimeMs,
-					sustainMs=note.sustainMs or 0
-				})
-			end
-
 			score += 25
 			health = math.clamp(health + PSYCH_HIT_HEALTH, 0, PSYCH_HEALTH_MAX)
 			flashReceptor(note.set or localReceptors, note.lane)
@@ -27698,26 +27685,6 @@ gameplaySync.OnServerEvent:Connect(function(jogador, acaoSync, sessionId, payloa
 			userId = jogador.UserId,
 			displayName = jogador.DisplayName,
 			stats = stats,
-		})
-		return
-	end
-
-	if acaoSync == "HIT" or acaoSync == "MISS" or acaoSync == "HOLD_BREAK" or acaoSync == "HOLD_COMPLETE" or acaoSync == "HOLD_TICK" then
-		if typeof(payload) ~= "table" then return end
-		local lane = numeroSeguro(payload.lane, 0, 3, -1)
-		if lane < 0 or lane % 1 ~= 0 then return end
-		local timeMs = numeroSeguro(payload.timeMs, 0, 1000000, -1)
-		if timeMs < 0 then return end
-		gameplaySync:FireClient(outro, "OPPONENT_NOTE", {
-			sessionId = sessao.id,
-			kind = acaoSync,
-			lane = lane,
-			timeMs = timeMs,
-			grade = typeof(payload.grade) == "string" and payload.grade or "MISS",
-			hell = payload.hell == true,
-			sustainMs = numeroSeguro(payload.sustainMs, 0, 30000, 0),
-			segmentTimeMs = numeroSeguro(payload.segmentTimeMs, 0, 1000000, timeMs),
-			userId = jogador.UserId,
 		})
 		return
 	end

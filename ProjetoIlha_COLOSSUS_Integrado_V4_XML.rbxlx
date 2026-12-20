@@ -8587,6 +8587,9 @@ local SPLASH_ATLAS_IMAGE = "rbxassetid://136501327103421"
 local SPLASH_ATLAS_TEXTURE_SCALE = 0.5
 local SPLASH_ATLAS_SPRITE_SCALE = 0.7
 local SPLASH_LANE_NAMES = { "purple", "blue", "green", "red" }
+-- Offsets padrão Psych Engine na ausência de noteSplashes.txt: (-58,-55) + base (10,10).
+local SPLASH_PSYCH_OFFSET_X = (-58 + 10) * SPLASH_ATLAS_SPRITE_SCALE
+local SPLASH_PSYCH_OFFSET_Y = (-55 + 10) * SPLASH_ATLAS_SPRITE_SCALE
 local SPLASH_ATLAS_FRAMES = {
   ["note impact 1 blue0000"] = {x=1850,y=262,w=189,h=270,fx=-32,fy=-12,fw=260,fh=298},
   ["note impact 1 blue0001"] = {x=1540,y=556,w=213,h=265,fx=-27,fy=-22,fw=260,fh=298},
@@ -8645,7 +8648,7 @@ local function createOriginalNoteSplash(lane, isHellNote)
   local container = Instance.new("Frame")
   container.Name = "ColossusOriginalNoteSplash"
   container.AnchorPoint = Vector2.new(0.5, 0.5)
-  container.Position = UDim2.fromOffset(centerX - layerPosition.X, centerY - layerPosition.Y)
+  container.Position = UDim2.fromOffset(centerX - layerPosition.X + SPLASH_PSYCH_OFFSET_X, centerY - layerPosition.Y + SPLASH_PSYCH_OFFSET_Y)
   container.Size = UDim2.fromOffset(canvasWidth, canvasHeight)
   container.BackgroundTransparency = 1
   container.BorderSizePixel = 0

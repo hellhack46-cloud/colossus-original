@@ -4032,12 +4032,12 @@ player:SetAttribute("ColossusRhythmSessionReady", false)
 
 local package = ReplicatedStorage:WaitForChild("ColossusMigrationPackage", 60)
 if not package then
-	warn("[COLOSSUS SessionBridge V4] ColossusMigrationPackage ausente em ReplicatedStorage.")
+	warn("[COLOSSUS SessionBridge V5] ColossusMigrationPackage ausente em ReplicatedStorage.")
 	return
 end
 local templates = package:WaitForChild("ClientTemplates", 20)
 if not templates then
-	warn("[COLOSSUS SessionBridge V4] ClientTemplates ausente no pacote.")
+	warn("[COLOSSUS SessionBridge V5] ClientTemplates ausente no pacote.")
 	return
 end
 
@@ -4047,7 +4047,7 @@ local remotes = ReplicatedStorage:WaitForChild("PalcoRemotes", 30)
 local evento = remotes and remotes:WaitForChild("PalcoEvento", 15)
 local acao = remotes and remotes:WaitForChild("PalcoAcao", 15)
 if not localStart or not localFinish or not evento or not acao then
-	warn("[COLOSSUS SessionBridge V4] Eventos do palco/partida nao encontrados.")
+	warn("[COLOSSUS SessionBridge V5] Eventos do palco/partida nao encontrados.")
 	return
 end
 
@@ -4118,7 +4118,7 @@ local function acknowledgeCoveredTransition()
 		coverAcknowledged = true
 		-- O servidor so pode fazer o teleporte depois desta confirmacao.
 		acao:FireServer("ColossusTransicaoCoberta")
-		print("[COLOSSUS SessionBridge V4] Cortina preta criada; teleporte autorizado com a tela coberta.")
+		print("[COLOSSUS SessionBridge V5] Cortina preta criada; teleporte autorizado com a tela coberta.")
 	end
 end
 
@@ -4149,7 +4149,7 @@ local function startOriginalArenaCamera()
 	cameraFocus = findDescendant(arena, "CameraFocus")
 	if not cameraAnchor or not cameraAnchor:IsA("BasePart")
 		or not cameraFocus or not cameraFocus:IsA("BasePart") then
-		warn("[COLOSSUS SessionBridge V4] FixedCamera/CameraFocus nao encontrados no palco original.")
+		warn("[COLOSSUS SessionBridge V5] FixedCamera/CameraFocus nao encontrados no palco original.")
 		return false
 	end
 
@@ -4185,7 +4185,7 @@ local function startOriginalArenaCamera()
 	end)
 
 	isolatedCameraActive = true
-	print("[COLOSSUS SessionBridge V4] Camera vinculada aos marcadores do palco COLOSSUS original.")
+	print("[COLOSSUS SessionBridge V5] Camera vinculada aos marcadores do palco COLOSSUS original.")
 	return true
 end
 
@@ -4212,7 +4212,7 @@ local function stopOriginalArenaCamera()
 		player.CameraMinZoomDistance = snapshot.minZoom or 0.5
 		player.CameraMaxZoomDistance = snapshot.maxZoom or 128
 	end
-	print("[COLOSSUS SessionBridge V4] Camera devolvida ao controle normal.")
+	print("[COLOSSUS SessionBridge V5] Camera devolvida ao controle normal.")
 end
 
 local function notify(message)
@@ -4344,6 +4344,7 @@ end
 local function launchRhythm(info, token)
 	if token ~= startToken or not serverConfirmed or starting or active or ending then return end
 	starting = true
+	print("[COLOSSUS SessionBridge V5] Inicio validado pelo servidor; aguardando a interface de transicao.")
 	acknowledgeCoveredTransition()
 
 	local song = tostring(info and info.musica or "")
@@ -4360,7 +4361,7 @@ local function launchRhythm(info, token)
 
 	if not waitForReveal(token) then
 		if token == startToken then
-			warn("[COLOSSUS SessionBridge V4] A transicao da PartidaCliente nao revelou a interface; iniciacao cancelada.")
+			warn("[COLOSSUS SessionBridge V5] A transicao da PartidaCliente nao revelou a interface; iniciacao cancelada.")
 			starting = false
 			acao:FireServer("SairPartida")
 			releaseTransitionCurtain()
@@ -4368,27 +4369,30 @@ local function launchRhythm(info, token)
 		return
 	end
 	if token ~= startToken then return end
+	print("[COLOSSUS SessionBridge V5] Tela PartidaCliente revelada; aguardando confirmacao do teleporte.")
 
 	local activeDeadline = os.clock() + 12
 	while player:GetAttribute("ColossusRhythmActive") ~= true and os.clock() < activeDeadline do
 		task.wait(0.05)
 	end
 	if player:GetAttribute("ColossusRhythmActive") ~= true then
-		warn("[COLOSSUS SessionBridge V4] O servidor nao confirmou a chegada ao palco original.")
+		warn("[COLOSSUS SessionBridge V5] O servidor nao confirmou a chegada ao palco original.")
 		starting = false
 		acao:FireServer("SairPartida")
 		releaseTransitionCurtain()
 		return
 	end
 
+	print("[COLOSSUS SessionBridge V5] Servidor confirmou ColossusRhythmActive; verificando posicao no palco.")
 	if not waitForArenaArrival(token) then
-		warn("[COLOSSUS SessionBridge V4] O jogador nao chegou ao PlayerStageSpawn da arena original.")
+		warn("[COLOSSUS SessionBridge V5] O jogador nao chegou ao PlayerStageSpawn da arena original.")
 		starting = false
 		acao:FireServer("SairPartida")
 		releaseTransitionCurtain()
 		return
 	end
 	if token ~= startToken then return end
+	print("[COLOSSUS SessionBridge V5] Jogador confirmado no PlayerStageSpawn da arena original.")
 
 	player:SetAttribute("ColossusRequestedSong", "COLOSSUS")
 	player:SetAttribute("ColossusRequestedDifficulty", difficulty)
@@ -4432,6 +4436,7 @@ local function launchRhythm(info, token)
 	end
 
 	player:SetAttribute("ColossusRhythmSessionReady", true)
+	print("[COLOSSUS SessionBridge V5] Camera original ativada; carregando HUD e audio.")
 	cloneToPlayerScripts(hudTemplate)
 
 	local rhythmGui = playerGui:WaitForChild("RhythmMatchHUD", 18)
@@ -4444,6 +4449,7 @@ local function launchRhythm(info, token)
 		return
 	end
 
+	print("[COLOSSUS SessionBridge V5] HUD e faixa COLOSSUS carregadas com sucesso.")
 	-- Revela somente depois que o root, a camera e a HUD ja estao no palco correto.
 	releaseTransitionCurtain()
 
@@ -4462,7 +4468,7 @@ local function launchRhythm(info, token)
 
 	active = true
 	starting = false
-	print("[COLOSSUS SessionBridge V4] Motor iniciado no palco original. Musica=COLOSSUS; dificuldade=" .. difficulty .. ".")
+	print("[COLOSSUS SessionBridge V5] Motor iniciado no palco original. Musica=COLOSSUS; dificuldade=" .. difficulty .. ".")
 end
 
 localStart.Event:Connect(function(info)
@@ -4471,6 +4477,7 @@ localStart.Event:Connect(function(info)
 	serverConfirmed = false
 	startToken += 1
 	coverAcknowledged = false
+	print("[COLOSSUS SessionBridge V5] Pedido local recebido: musica=" .. tostring(pendingInfo and pendingInfo.musica) .. "; dificuldade=" .. tostring(pendingInfo and pendingInfo.dificuldade) .. ".")
 	acknowledgeCoveredTransition()
 end)
 
@@ -4490,13 +4497,14 @@ end)
 
 evento.OnClientEvent:Connect(function(tipo)
 	if tipo == "PartidaPronta" then
+		print("[COLOSSUS SessionBridge V5] PartidaPronta recebida do PalcoServidor.")
 		if not coverAcknowledged then acknowledgeCoveredTransition() end
 		serverConfirmed = true
 		if pendingInfo then
 			local token = startToken
 			task.spawn(launchRhythm, pendingInfo, token)
 		else
-			warn("[COLOSSUS SessionBridge V4] PartidaPronta chegou sem dados locais da musica.")
+			warn("[COLOSSUS SessionBridge V5] PartidaPronta chegou sem dados locais da musica.")
 		end
 	elseif tipo == "PartidaFim" then
 		player:SetAttribute("ColossusRhythmSessionReady", false)
@@ -4516,7 +4524,7 @@ evento.OnClientEvent:Connect(function(tipo)
 	end
 end)
 
-print("[COLOSSUS SessionBridge V4] Conectado; palco original, cortina sincronizada e audio protegido.")
+print("[COLOSSUS SessionBridge V5] Conectado; palco original, cortina sincronizada e audio protegido.")
 ]]></ProtectedString>
 					<bool name="Disabled">false</bool>
 					<Content name="LinkedSource"><null></null></Content>

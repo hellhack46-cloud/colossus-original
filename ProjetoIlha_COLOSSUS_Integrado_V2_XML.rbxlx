@@ -4032,12 +4032,12 @@ player:SetAttribute("ColossusRhythmSessionReady", false)
 
 local package = ReplicatedStorage:WaitForChild("ColossusMigrationPackage", 60)
 if not package then
-	warn("[COLOSSUS SessionBridge V5] ColossusMigrationPackage ausente em ReplicatedStorage.")
+	warn("[COLOSSUS SessionBridge V6] ColossusMigrationPackage ausente em ReplicatedStorage.")
 	return
 end
 local templates = package:WaitForChild("ClientTemplates", 20)
 if not templates then
-	warn("[COLOSSUS SessionBridge V5] ClientTemplates ausente no pacote.")
+	warn("[COLOSSUS SessionBridge V6] ClientTemplates ausente no pacote.")
 	return
 end
 
@@ -4047,7 +4047,7 @@ local remotes = ReplicatedStorage:WaitForChild("PalcoRemotes", 30)
 local evento = remotes and remotes:WaitForChild("PalcoEvento", 15)
 local acao = remotes and remotes:WaitForChild("PalcoAcao", 15)
 if not localStart or not localFinish or not evento or not acao then
-	warn("[COLOSSUS SessionBridge V5] Eventos do palco/partida nao encontrados.")
+	warn("[COLOSSUS SessionBridge V6] Eventos do palco/partida nao encontrados.")
 	return
 end
 
@@ -4118,7 +4118,7 @@ local function acknowledgeCoveredTransition()
 		coverAcknowledged = true
 		-- O servidor so pode fazer o teleporte depois desta confirmacao.
 		acao:FireServer("ColossusTransicaoCoberta")
-		print("[COLOSSUS SessionBridge V5] Cortina preta criada; teleporte autorizado com a tela coberta.")
+		print("[COLOSSUS SessionBridge V6] Cortina preta criada; teleporte autorizado com a tela coberta.")
 	end
 end
 
@@ -4149,7 +4149,7 @@ local function startOriginalArenaCamera()
 	cameraFocus = findDescendant(arena, "CameraFocus")
 	if not cameraAnchor or not cameraAnchor:IsA("BasePart")
 		or not cameraFocus or not cameraFocus:IsA("BasePart") then
-		warn("[COLOSSUS SessionBridge V5] FixedCamera/CameraFocus nao encontrados no palco original.")
+		warn("[COLOSSUS SessionBridge V6] FixedCamera/CameraFocus nao encontrados no palco original.")
 		return false
 	end
 
@@ -4185,7 +4185,7 @@ local function startOriginalArenaCamera()
 	end)
 
 	isolatedCameraActive = true
-	print("[COLOSSUS SessionBridge V5] Camera vinculada aos marcadores do palco COLOSSUS original.")
+	print("[COLOSSUS SessionBridge V6] Camera vinculada aos marcadores do palco COLOSSUS original.")
 	return true
 end
 
@@ -4212,7 +4212,7 @@ local function stopOriginalArenaCamera()
 		player.CameraMinZoomDistance = snapshot.minZoom or 0.5
 		player.CameraMaxZoomDistance = snapshot.maxZoom or 128
 	end
-	print("[COLOSSUS SessionBridge V5] Camera devolvida ao controle normal.")
+	print("[COLOSSUS SessionBridge V6] Camera devolvida ao controle normal.")
 end
 
 local function notify(message)
@@ -4320,7 +4320,7 @@ local function waitForReveal(token)
 end
 
 local function waitForArenaArrival(token)
-	local deadline = os.clock() + 10
+	local deadline = os.clock() + 12
 	local arena = Workspace:WaitForChild("ColossusArena", 8)
 	local spawn = findDescendant(arena, "PlayerStageSpawn")
 	while os.clock() < deadline do
@@ -4329,8 +4329,12 @@ local function waitForArenaArrival(token)
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
 			if root and root.Parent then
-				if not spawn or not spawn:IsA("BasePart") then return true end
-				if (root.Position - spawn.Position).Magnitude <= 22 then
+				if not spawn or not spawn:IsA("BasePart") then
+					warn("[COLOSSUS SessionBridge V6] PlayerStageSpawn nao replicou ao cliente; usando confirmacao do servidor.")
+					return true
+				end
+				local distance = (root.Position - spawn.Position).Magnitude
+				if distance <= 22 then
 					task.wait(0.12)
 					return token == startToken
 				end
@@ -4338,13 +4342,20 @@ local function waitForArenaArrival(token)
 		end
 		task.wait(0.05)
 	end
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local rootPos = root and root.Position or Vector3.zero
+	local spawnPos = spawn and spawn.Position or Vector3.zero
+	warn(string.format("[COLOSSUS SessionBridge V6] Falha na chegada: distancia=%.2f; root=(%.1f, %.1f, %.1f); spawn=(%.1f, %.1f, %.1f).",
+		(root and spawn and (rootPos - spawnPos).Magnitude) or math.huge,
+		rootPos.X, rootPos.Y, rootPos.Z, spawnPos.X, spawnPos.Y, spawnPos.Z))
 	return false
 end
 
 local function launchRhythm(info, token)
 	if token ~= startToken or not serverConfirmed or starting or active or ending then return end
 	starting = true
-	print("[COLOSSUS SessionBridge V5] Inicio validado pelo servidor; aguardando a interface de transicao.")
+	print("[COLOSSUS SessionBridge V6] Inicio validado pelo servidor; aguardando a interface de transicao.")
 	acknowledgeCoveredTransition()
 
 	local song = tostring(info and info.musica or "")
@@ -4361,7 +4372,7 @@ local function launchRhythm(info, token)
 
 	if not waitForReveal(token) then
 		if token == startToken then
-			warn("[COLOSSUS SessionBridge V5] A transicao da PartidaCliente nao revelou a interface; iniciacao cancelada.")
+			warn("[COLOSSUS SessionBridge V6] A transicao da PartidaCliente nao revelou a interface; iniciacao cancelada.")
 			starting = false
 			acao:FireServer("SairPartida")
 			releaseTransitionCurtain()
@@ -4369,30 +4380,30 @@ local function launchRhythm(info, token)
 		return
 	end
 	if token ~= startToken then return end
-	print("[COLOSSUS SessionBridge V5] Tela PartidaCliente revelada; aguardando confirmacao do teleporte.")
+	print("[COLOSSUS SessionBridge V6] Tela PartidaCliente revelada; aguardando confirmacao do teleporte.")
 
 	local activeDeadline = os.clock() + 12
 	while player:GetAttribute("ColossusRhythmActive") ~= true and os.clock() < activeDeadline do
 		task.wait(0.05)
 	end
 	if player:GetAttribute("ColossusRhythmActive") ~= true then
-		warn("[COLOSSUS SessionBridge V5] O servidor nao confirmou a chegada ao palco original.")
+		warn("[COLOSSUS SessionBridge V6] O servidor nao confirmou a chegada ao palco original.")
 		starting = false
 		acao:FireServer("SairPartida")
 		releaseTransitionCurtain()
 		return
 	end
 
-	print("[COLOSSUS SessionBridge V5] Servidor confirmou ColossusRhythmActive; verificando posicao no palco.")
+	print("[COLOSSUS SessionBridge V6] Servidor confirmou ColossusRhythmActive; verificando posicao no palco.")
 	if not waitForArenaArrival(token) then
-		warn("[COLOSSUS SessionBridge V5] O jogador nao chegou ao PlayerStageSpawn da arena original.")
+		warn("[COLOSSUS SessionBridge V6] O jogador nao chegou ao PlayerStageSpawn da arena original.")
 		starting = false
 		acao:FireServer("SairPartida")
 		releaseTransitionCurtain()
 		return
 	end
 	if token ~= startToken then return end
-	print("[COLOSSUS SessionBridge V5] Jogador confirmado no PlayerStageSpawn da arena original.")
+	print("[COLOSSUS SessionBridge V6] Jogador confirmado no PlayerStageSpawn da arena original.")
 
 	player:SetAttribute("ColossusRequestedSong", "COLOSSUS")
 	player:SetAttribute("ColossusRequestedDifficulty", difficulty)
@@ -4436,7 +4447,7 @@ local function launchRhythm(info, token)
 	end
 
 	player:SetAttribute("ColossusRhythmSessionReady", true)
-	print("[COLOSSUS SessionBridge V5] Camera original ativada; carregando HUD e audio.")
+	print("[COLOSSUS SessionBridge V6] Camera original ativada; carregando HUD e audio.")
 	cloneToPlayerScripts(hudTemplate)
 
 	local rhythmGui = playerGui:WaitForChild("RhythmMatchHUD", 18)
@@ -4449,7 +4460,7 @@ local function launchRhythm(info, token)
 		return
 	end
 
-	print("[COLOSSUS SessionBridge V5] HUD e faixa COLOSSUS carregadas com sucesso.")
+	print("[COLOSSUS SessionBridge V6] HUD e faixa COLOSSUS carregadas com sucesso.")
 	-- Revela somente depois que o root, a camera e a HUD ja estao no palco correto.
 	releaseTransitionCurtain()
 
@@ -4468,7 +4479,7 @@ local function launchRhythm(info, token)
 
 	active = true
 	starting = false
-	print("[COLOSSUS SessionBridge V5] Motor iniciado no palco original. Musica=COLOSSUS; dificuldade=" .. difficulty .. ".")
+	print("[COLOSSUS SessionBridge V6] Motor iniciado no palco original. Musica=COLOSSUS; dificuldade=" .. difficulty .. ".")
 end
 
 localStart.Event:Connect(function(info)
@@ -4477,7 +4488,7 @@ localStart.Event:Connect(function(info)
 	serverConfirmed = false
 	startToken += 1
 	coverAcknowledged = false
-	print("[COLOSSUS SessionBridge V5] Pedido local recebido: musica=" .. tostring(pendingInfo and pendingInfo.musica) .. "; dificuldade=" .. tostring(pendingInfo and pendingInfo.dificuldade) .. ".")
+	print("[COLOSSUS SessionBridge V6] Pedido local recebido: musica=" .. tostring(pendingInfo and pendingInfo.musica) .. "; dificuldade=" .. tostring(pendingInfo and pendingInfo.dificuldade) .. ".")
 	acknowledgeCoveredTransition()
 end)
 
@@ -4497,14 +4508,14 @@ end)
 
 evento.OnClientEvent:Connect(function(tipo)
 	if tipo == "PartidaPronta" then
-		print("[COLOSSUS SessionBridge V5] PartidaPronta recebida do PalcoServidor.")
+		print("[COLOSSUS SessionBridge V6] PartidaPronta recebida do PalcoServidor.")
 		if not coverAcknowledged then acknowledgeCoveredTransition() end
 		serverConfirmed = true
 		if pendingInfo then
 			local token = startToken
 			task.spawn(launchRhythm, pendingInfo, token)
 		else
-			warn("[COLOSSUS SessionBridge V5] PartidaPronta chegou sem dados locais da musica.")
+			warn("[COLOSSUS SessionBridge V6] PartidaPronta chegou sem dados locais da musica.")
 		end
 	elseif tipo == "PartidaFim" then
 		player:SetAttribute("ColossusRhythmSessionReady", false)
@@ -4524,7 +4535,7 @@ evento.OnClientEvent:Connect(function(tipo)
 	end
 end)
 
-print("[COLOSSUS SessionBridge V5] Conectado; palco original, cortina sincronizada e audio protegido.")
+print("[COLOSSUS SessionBridge V6] Conectado; palco original, cortina sincronizada e audio protegido.")
 ]]></ProtectedString>
 					<bool name="Disabled">false</bool>
 					<Content name="LinkedSource"><null></null></Content>
@@ -26364,7 +26375,7 @@ local Workspace = game:GetService("Workspace")
 local REMOTES = ReplicatedStorage:WaitForChild("PalcoRemotes", 30)
 local ACTION = REMOTES and REMOTES:WaitForChild("PalcoAcao", 15)
 if not ACTION then
-	warn("[ColossusPalcoAdapter V1.4] PalcoRemotes.PalcoAcao ausente; adaptador nao iniciou.")
+	warn("[ColossusPalcoAdapter V1.5] PalcoRemotes.PalcoAcao ausente; adaptador nao iniciou.")
 	return
 end
 
@@ -26373,7 +26384,7 @@ end
 -- evitando corrida entre o teleporte da ilha e o teleporte da arena COLOSSUS.
 local APPROVED_START = ServerStorage:WaitForChild("ColossusStartApproved", 30)
 if not APPROVED_START or not APPROVED_START:IsA("BindableEvent") then
-	warn("[ColossusPalcoAdapter V1.4] Sinal interno ColossusStartApproved ausente; adaptador nao iniciou.")
+	warn("[ColossusPalcoAdapter V1.5] Sinal interno ColossusStartApproved ausente; adaptador nao iniciou.")
 	return
 end
 
@@ -26426,7 +26437,7 @@ local function restoreOriginalArena()
 		if current and current ~= preserved and isGeneratedV12(current) then
 			current:Destroy()
 			current = nil
-			print("[ColossusPalcoAdapter V1.4] Sala generica V1.2 removida; palco original sera restaurado.")
+			print("[ColossusPalcoAdapter V1.5] Sala generica V1.2 removida; palco original sera restaurado.")
 		elseif current and current ~= preserved then
 			local staleName = "ColossusArena_InstanciaAntiga"
 			local suffix = 2
@@ -26441,10 +26452,10 @@ local function restoreOriginalArena()
 		preserved.Name = ARENA_NAME
 		preserved:SetAttribute("ColossusDetachedFromNewCOLOSSUS", nil)
 		current = preserved
-		print("[ColossusPalcoAdapter V1.4] Restaurado Workspace.ColossusArena_ProjetoOriginal como palco ativo.")
+		print("[ColossusPalcoAdapter V1.5] Restaurado Workspace.ColossusArena_ProjetoOriginal como palco ativo.")
 	elseif isContainer(current) and not isGeneratedV12(current) then
 		-- Instalacao limpa ou place em que o palco original nunca foi renomeado.
-		print("[ColossusPalcoAdapter V1.4] Usando o Workspace.ColossusArena original existente.")
+		print("[ColossusPalcoAdapter V1.5] Usando o Workspace.ColossusArena original existente.")
 	elseif isGeneratedV12(current) then
 		-- Nao conservar a sala sintetica como se fosse o mapa original.
 		current:Destroy()
@@ -26467,12 +26478,12 @@ local function restoreOriginalArena()
 			current = template:Clone()
 			current.Name = ARENA_NAME
 			current.Parent = Workspace
-			print("[ColossusPalcoAdapter V1.4] Arena restaurada de um template do armazenamento.")
+			print("[ColossusPalcoAdapter V1.5] Arena restaurada de um template do armazenamento.")
 		end
 	end
 
 	if not isContainer(current) then
-		warn("[ColossusPalcoAdapter V1.4] PALCO ORIGINAL NAO ENCONTRADO. Nenhuma arena substituta sera criada. Verifique se existe Workspace.ColossusArena_ProjetoOriginal ou um template ColossusArenaTemplate em ServerStorage.")
+		warn("[ColossusPalcoAdapter V1.5] PALCO ORIGINAL NAO ENCONTRADO. Nenhuma arena substituta sera criada. Verifique se existe Workspace.ColossusArena_ProjetoOriginal ou um template ColossusArenaTemplate em ServerStorage.")
 		return nil
 	end
 
@@ -26497,11 +26508,11 @@ local function restoreOriginalArena()
 		bot = findDescendant(current, "BotPlay") or findDescendant(current, "Botplay")
 		if bot and bot:IsA("Model") then
 			bot.Name = "ColossusBotplay"
-			print("[ColossusPalcoAdapter V1.4] Modelo BotPlay original preservado e renomeado para ColossusBotplay.")
+			print("[ColossusPalcoAdapter V1.5] Modelo BotPlay original preservado e renomeado para ColossusBotplay.")
 		end
 	end
 	if not bot or not bot:IsA("Model") then
-		warn("[ColossusPalcoAdapter V1.4] O palco foi restaurado, mas nao encontrei o Model ColossusBotplay/BotPlay dentro dele. O mapa nao sera substituido por um BOT generico.")
+		warn("[ColossusPalcoAdapter V1.5] O palco foi restaurado, mas nao encontrei o Model ColossusBotplay/BotPlay dentro dele. O mapa nao sera substituido por um BOT generico.")
 		bot = nil
 	elseif bot.Parent ~= current then
 		-- Scripts originais do COLOSSUS consultam o BOT diretamente em ColossusArena.
@@ -26524,7 +26535,7 @@ local function restoreOriginalArena()
 		part.CanQuery = false
 		part.CastShadow = false
 		part.Parent = current
-		warn("[ColossusPalcoAdapter V1.4] Marker ausente no palco antigo; criado fallback: " .. name)
+		warn("[ColossusPalcoAdapter V1.5] Marker ausente no palco antigo; criado fallback: " .. name)
 		return part
 	end
 
@@ -26646,7 +26657,7 @@ local function beginForPlayer(player)
 			break
 		end
 		if os.clock() >= coverDeadline then
-			warn("[ColossusPalcoAdapter V1.4] Teleporte cancelado: o cliente nao confirmou a cortina preta de transicao para " .. player.Name .. ".")
+			warn("[ColossusPalcoAdapter V1.5] Teleporte cancelado: o cliente nao confirmou a cortina preta de transicao para " .. player.Name .. ".")
 			setupBusy[player] = nil
 			return
 		end
@@ -26657,7 +26668,7 @@ local function beginForPlayer(player)
 	local playerSpawn = getArenaSpawn()
 	local root = getRoot(player)
 	if not arena or not playerSpawn then
-		warn("[ColossusPalcoAdapter V1.4] Nao foi possivel iniciar: o palco original ou PlayerStageSpawn esta ausente.")
+		warn("[ColossusPalcoAdapter V1.5] Nao foi possivel iniciar: o palco original ou PlayerStageSpawn esta ausente.")
 		setupBusy[player] = nil
 		return
 	end
@@ -26671,18 +26682,51 @@ local function beginForPlayer(player)
 	if player.Parent and sessionTokens[player] == token and root and root.Parent then
 		local destination = returnCFrames[player] or lastSafeCFrames[player]
 		if destination then returnCFrames[player] = destination end
-		root.Anchored = false
-		root.CFrame = playerSpawn.CFrame + Vector3.new(0, 2.2, 0)
+
+		local character = player.Character
+		local targetCFrame = playerSpawn.CFrame + Vector3.new(0, 0.15, 0)
 		root.AssemblyLinearVelocity = Vector3.zero
 		root.AssemblyAngularVelocity = Vector3.zero
-		root.CanCollide = false
 		pcall(function() root:SetNetworkOwner(nil) end)
-		task.wait(0.08)
+		root.Anchored = false
+		if character and character.Parent then
+			character:PivotTo(targetCFrame)
+		else
+			root.CFrame = targetCFrame
+		end
+		task.wait(0.12)
+
+		-- Confere o posicionamento no servidor e corrige uma vez antes de liberar a sessao.
+		root = getRoot(player)
+		local distance = root and (root.Position - playerSpawn.Position).Magnitude or math.huge
+		if root and root.Parent and distance > 10 then
+			if character and character.Parent then
+				character:PivotTo(targetCFrame)
+			else
+				root.CFrame = targetCFrame
+			end
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+			task.wait(0.12)
+			root = getRoot(player)
+			distance = root and (root.Position - playerSpawn.Position).Magnitude or math.huge
+		end
+
+		if not root or not root.Parent or distance > 18 then
+			warn("[ColossusPalcoAdapter V1.5] Teleporte nao estabilizou para " .. player.Name
+				.. "; distancia do spawn=" .. tostring(distance) .. ". Sessao nao sera liberada.")
+			setupBusy[player] = nil
+			return
+		end
+
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
 		player:SetAttribute("ColossusArenaIsolated", true)
 		player:SetAttribute("ColossusRhythmActive", true)
-		print("[ColossusPalcoAdapter V1.4] " .. player.Name .. " enviado ao palco COLOSSUS original isolado. CenarioPartida/ilha preservados.")
+		print(string.format("[ColossusPalcoAdapter V1.5] %s no spawn original; distancia=%.2f; Y jogador=%.2f; Y spawn=%.2f.",
+			player.Name, distance, root.Position.Y, playerSpawn.Position.Y))
 	else
-		warn("[ColossusPalcoAdapter V1.4] Nao foi possivel localizar o personagem de " .. player.Name .. " para o teleporte.")
+		warn("[ColossusPalcoAdapter V1.5] Nao foi possivel localizar o personagem de " .. player.Name .. " para o teleporte.")
 	end
 	setupBusy[player] = nil
 end
@@ -26704,7 +26748,7 @@ local function endForPlayer(player)
 			root.AssemblyLinearVelocity = Vector3.zero
 			root.AssemblyAngularVelocity = Vector3.zero
 			root.CanCollide = true
-			print("[ColossusPalcoAdapter V1.4] " .. player.Name .. " retornou ao ponto seguro anterior a partida.")
+			print("[ColossusPalcoAdapter V1.5] " .. player.Name .. " retornou ao ponto seguro anterior a partida.")
 		end
 		returnCFrames[player] = nil
 	end)
@@ -26717,7 +26761,7 @@ APPROVED_START.Event:Connect(function(player, returnCFrame)
 	else
 		returnCFrames[player] = lastSafeCFrames[player]
 	end
-	print("[ColossusPalcoAdapter V1.4] Inicio aprovado pelo PalcoServidor; preparando teleporte de " .. player.Name .. ".")
+	print("[ColossusPalcoAdapter V1.5] Inicio aprovado pelo PalcoServidor; preparando teleporte de " .. player.Name .. ".")
 	task.spawn(beginForPlayer, player)
 end)
 
@@ -26760,7 +26804,7 @@ for _, player in ipairs(Players:GetPlayers()) do
 end
 
 restoreOriginalArena()
-print("[ColossusPalcoAdapter V1.4] Adaptador ativo: usando o palco COLOSSUS original; aguardando transicao coberta para teleportar.")
+print("[ColossusPalcoAdapter V1.5] Adaptador ativo: usando o palco COLOSSUS original; aguardando transicao coberta para teleportar.")
 ]]></ProtectedString>
 				<bool name="Disabled">false</bool>
 				<Content name="LinkedSource"><null></null></Content>
@@ -27304,7 +27348,7 @@ local function makeWedge(name, size, cframe, color, parent)
 end
 
 -- O template nao altera Lighting global. A aparencia dramatica fica confinada aos elementos da propria arena.\n\n-- Chao principal. Topo exatamente em Y=0.
-makePart(
+local arenaFloor = makePart(
 	"ArenaFloor",
 	Vector3.new(260, 2, 260),
 	CFrame.new(0, -1, 0),
@@ -27312,6 +27356,10 @@ makePart(
 	Enum.Material.SmoothPlastic,
 	arena
 )
+-- Unico piso fisico do palco: as rochas e decoracoes continuam sem colisao.
+arenaFloor.CanCollide = true
+arenaFloor.CanTouch = true
+arenaFloor.CanQuery = true
 
 -- Fundo vermelho em gradiente, atrás das formações rochosas.
 local backdrop = makePart(

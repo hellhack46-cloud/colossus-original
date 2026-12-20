@@ -4472,6 +4472,8 @@ local Workspace = game:GetService("Workspace")
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local playerScripts = player:WaitForChild("PlayerScripts")
+local palcoRemotes = ReplicatedStorage:WaitForChild("PalcoRemotes", 30)
+local gameplaySync = palcoRemotes and palcoRemotes:WaitForChild("PalcoGameplaySync", 15) or nil
 
 player:SetAttribute("ColossusRhythmSessionReady", false)
 
@@ -5724,6 +5726,14 @@ local function launchRhythm(info, token)
 	if token ~= startToken then return end
 	print("[COLOSSUS SessionBridge V6] Jogador confirmado no PlayerStageSpawn da arena original.")
 
+	if info and info.multiplayer and type(info.jogadores) == "table" then
+		local own,opponent
+		for _,p in ipairs(info.jogadores) do if tonumber(p.userId)==player.UserId then own=p else opponent=p end end
+		player:SetAttribute("PalcoMatchSessionId",tonumber(info.sessionId))
+		player:SetAttribute("PalcoMatchSide",own and own.side or player:GetAttribute("PalcoMatchSide"))
+		player:SetAttribute("PalcoOpponentUserId",opponent and tonumber(opponent.userId) or player:GetAttribute("PalcoOpponentUserId"))
+		player:SetAttribute("PalcoOpponentName",opponent and opponent.displayName or player:GetAttribute("PalcoOpponentName"))
+	end
 	player:SetAttribute("ColossusRequestedSong", "COLOSSUS")
 	player:SetAttribute("ColossusRequestedDifficulty", difficulty)
 	ContextActionService:UnbindAction("PalcoBloquear_Partida")
@@ -5840,6 +5850,22 @@ localFinish.Event:Connect(function()
 		if placeholder and placeholder:IsA("ScreenGui") then placeholder.Enabled = true end
 	end
 end)
+
+
+local multiplayerEndHandled = false
+if gameplaySync then
+	gameplaySync.OnClientEvent:Connect(function(kind,payload)
+		if (kind~="MATCH_END" and kind~="SYNC_ERROR") or type(payload)~="table" then return end
+		local id=tonumber(player:GetAttribute("PalcoMatchSessionId"))
+		if not id or tonumber(payload.sessionId)~=id or multiplayerEndHandled then return end
+		multiplayerEndHandled=true
+		if tonumber(payload.loserUserId)==player.UserId and payload.reason=="DEFEATED" then return end
+		local winner=tonumber(payload.winnerUserId) or 0
+		task.delay(winner>0 and winner==player.UserId and 3 or 1.4,function()
+			if player.Parent and (active or starting) then acao:FireServer("SairPartida") end
+		end)
+	end)
+end
 
 evento.OnClientEvent:Connect(function(tipo)
 	if tipo == "PartidaPronta" then
@@ -6864,6 +6890,7 @@ if gameplaySync then
         if type(payload) ~= "table" or tonumber(payload.sessionId) ~= multiplayerSessionId then return end
         if kind == "START_AT" then
             synchronizedStartAt = tonumber(payload.serverTime)
+            gui:SetAttribute("MultiplayerAudioStartAt", synchronizedStartAt)
         elseif kind == "OPPONENT_STATS" then
             local stats = type(payload.stats) == "table" and payload.stats or {}
             gui:SetAttribute("OpponentScore", tonumber(stats.score) or 0)
@@ -8630,6 +8657,18 @@ local ContentProvider = game:GetService("ContentProvider")
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
+local palcoRemotes = ReplicatedStorage:WaitForChild("PalcoRemotes",30)
+local gameplaySync = palcoRemotes and palcoRemotes:WaitForChild("PalcoGameplaySync",15)
+local multiplayerSessionId = tonumber(player:GetAttribute("PalcoMatchSessionId"))
+local multiplayerSide = tostring(player:GetAttribute("PalcoMatchSide") or "")
+local multiplayerActive = multiplayerSessionId ~= nil and (multiplayerSide == "esq" or multiplayerSide == "dir")
+local function noteBelongsToLocalPlayer(d)
+	local own = tonumber(d[4]) == 1
+	return multiplayerActive and (multiplayerSide == "esq" and own or multiplayerSide == "dir" and not own) or not multiplayerActive and own
+end
+local function sendMultiplayer(action,data)
+	if multiplayerActive and gameplaySync and multiplayerSessionId then gameplaySync:FireServer(action,multiplayerSessionId,data) end
+end
 local effectRng = Random.new()
 
 -- Bridge unico: o teleporte recebe somente notas do jogador que chegaram
@@ -9034,7 +9073,8 @@ hud:SetAttribute("Accuracy", 100)
 hud:SetAttribute("Rating", "MFC")
 hud:SetAttribute("HealthPercent", 50)
 hud:SetAttribute("ProgressPercent", 0)
-hud:SetAttribute("TotalNotes", chart.PlayerNoteCount or 0)
+local localChartNoteCount = multiplayerActive and (multiplayerSide == "dir" and chart.OpponentNoteCount or chart.PlayerNoteCount) or chart.PlayerNoteCount
+hud:SetAttribute("TotalNotes", localChartNoteCount or 0)
 hud:SetAttribute("CurrentBPM", chart.BaseBPM or 227)
 hud:SetAttribute("BPMStartSeconds", 0)
 hud:SetAttribute("BPMBeatOffset", 0)
@@ -10172,7 +10212,7 @@ end
 
 local function makeNoteVisual(noteData, nowMs)
 	local lane = noteData[2]
-	local isPlayerNote = noteData[4] == 1
+	local isPlayerNote = noteBelongsToLocalPlayer(noteData)
 	local noteTypeCode = noteData[5] or 0
 	local set = isPlayerNote and playerReceptors or opponentReceptors
 	local centerX, targetY, spawnY, receptor = getReceptorGeometry(set, lane)
@@ -10445,13 +10485,14 @@ local PSYCH_MISS_HEALTH = 0.0475
 local health = PSYCH_START_HEALTH
 local accuracyTotal = 0
 local judgedNotes = 0
-local totalPlayerNotes = math.max(1, tonumber(chart.PlayerNoteCount) or 1)
+local totalPlayerNotes = math.max(1, tonumber(localChartNoteCount) or 1)
 local failed = false
 local activeHolds = {}
 
 local function triggerDefeatSequence()
 	if failed then return end
 	failed = true
+	sendMultiplayer("DEFEAT",{score=score,misses=misses})
 	hud:SetAttribute("Defeated", true)
 	showJudgement("GAME OVER", Color3.fromRGB(255, 55, 65), 0)
 	if musicSound and musicSound.Parent and musicSound.IsPlaying then
@@ -10480,17 +10521,21 @@ end
 
 local function publishStats()
 	local accuracy = currentAccuracy()
+	local hp = math.clamp(health / PSYCH_HEALTH_MAX * 100, 0, 100)
+	local rating = currentRating(accuracy)
 	hud:SetAttribute("Score", score)
 	hud:SetAttribute("Misses", misses)
 	hud:SetAttribute("Accuracy", math.floor(accuracy * 100 + 0.5) / 100)
-	hud:SetAttribute("Rating", currentRating(accuracy))
-	hud:SetAttribute("HealthPercent", math.clamp((health / PSYCH_HEALTH_MAX) * 100, 0, 100))
+	hud:SetAttribute("Rating", rating)
+	hud:SetAttribute("HealthPercent", hp)
 	hud:SetAttribute("Combo", combo)
+	sendMultiplayer("STATS",{score=score,misses=misses,accuracy=accuracy,rating=rating,health=hp,combo=combo})
 end
 
 local function countMiss(note, reason)
 	if failed or note.status == "resolved" or note.status == "missed" then return end
 	note.status = "missed"
+	sendMultiplayer("MISS",{lane=note.lane,timeMs=note.timeMs,sustainMs=note.sustainMs or 0})
 	misses += 1
 	judgedNotes += 1
 	combo = 0
@@ -10522,6 +10567,7 @@ local function scoreHit(note, deltaMs)
 
 	note.status = "hit"
 	note.hitGrade = grade
+	sendMultiplayer("HIT",{lane=note.lane,timeMs=note.timeMs,grade=grade,hell=note.typeCode==1,sustainMs=note.sustainMs or 0})
 
 	-- Dispara uma unica vez por nota realmente julgada. Este e o unico
 	-- gatilho autorizado para o teleporte meme.
@@ -10570,6 +10616,7 @@ end
 local function breakHold(note)
 	if failed or note.status ~= "holding" then return end
 	note.status = "resolved"
+	sendMultiplayer("HOLD_BREAK",{lane=note.lane,timeMs=note.timeMs,sustainMs=note.sustainMs or 0})
 	-- Soltar um sustain antes do fim equivale a perder a sustentacao: aplica
 	-- uma penalidade de miss padrao, sem multiplicador artificial.
 	health = math.max(0, health - PSYCH_MISS_HEALTH)
@@ -10585,6 +10632,7 @@ end
 local function completeHold(note)
 	if note.status ~= "holding" then return end
 	note.status = "resolved"
+	sendMultiplayer("HOLD_COMPLETE",{lane=note.lane,timeMs=note.timeMs,sustainMs=note.sustainMs or 0})
 	score += 150
 	-- Os segmentos sustentados ja concederam hitHealth individualmente;
 	-- nao adiciona um bonus extra no fim do sustain.
@@ -10639,6 +10687,7 @@ local function refreshBotplayIndicator()
 end
 
 local function setBotplayEnabled(enabled)
+	if multiplayerActive then botplayEnabled = false; refreshBotplayIndicator(); return end
 	enabled = enabled == true
 	if botplayEnabled == enabled then return end
 	botplayEnabled = enabled
@@ -10727,6 +10776,7 @@ end
 refreshSlowLabel()
 
 local function activateSlow()
+	if multiplayerActive then showJudgement("TIME SLOW DISABLED",Color3.fromRGB(207,178,255),combo); return end
 	if failed or slowActive or slowCharges <= 0 or not musicSound.IsPlaying then return end
 	slowCharges -= 1
 	slowActive = true
@@ -10932,7 +10982,7 @@ local notesData = chart.Notes
 local REST_GAP_THRESHOLD_MS = 650
 local playerNoteIntervals = {}
 for _, data in ipairs(notesData) do
-	if data[4] == 1 then
+	if noteBelongsToLocalPlayer(data) then
 		local startMs = tonumber(data[1]) or 0
 		local endMs = startMs + math.max(0, tonumber(data[3]) or 0)
 		local previous = playerNoteIntervals[#playerNoteIntervals]
@@ -11050,7 +11100,7 @@ local function spawnUpcomingNotes(elapsedMs)
 			break
 		end
 		nextNoteIndex += 1
-		if data[4] == 1 and data[1] < elapsedMs - MISS_WINDOW_MS and not botplayEnabled then
+		if noteBelongsToLocalPlayer(data) and data[1] < elapsedMs - MISS_WINDOW_MS and not botplayEnabled then
 			local stale = {
 				status = "pending",
 				timeMs = data[1],
@@ -11213,16 +11263,19 @@ local function updateActiveNotes(elapsedMs, visualElapsedMs, shakeX, shakeY)
 				end
 			end
 		else
-			if note.status == "pending" then
+			if multiplayerActive then
+				if note.status == "pending" or note.status == "remoteHolding" then
+					updateNoteVisual(note, visualElapsedMs or elapsedMs, shakeX, shakeY)
+					if note.status == "remoteHolding" and elapsedMs >= note.endTimeMs then note.status = "resolved"; destroyNoteVisual(note) end
+				end
+			elseif note.status == "pending" then
 				updateNoteVisual(note, visualElapsedMs or elapsedMs, shakeX, shakeY)
 				if elapsedMs >= note.timeMs then
 					opponentNoteHit(note.lane, false)
 					if note.sustainMs > 80 then
 						note.status = "opponentHolding"
 						animateHitNoteHead(note)
-						if note.holdEndCap and note.holdEndCap.Parent then
-							note.holdEndCap:Destroy()
-						end
+						if note.holdEndCap and note.holdEndCap.Parent then note.holdEndCap:Destroy() end
 						note.holdEndCap = nil
 					else
 						note.status = "resolved"
@@ -11232,10 +11285,7 @@ local function updateActiveNotes(elapsedMs, visualElapsedMs, shakeX, shakeY)
 			elseif note.status == "opponentHolding" then
 				updateNoteVisual(note, visualElapsedMs or elapsedMs, shakeX, shakeY)
 				processSustainSegments(note, elapsedMs, true)
-				if elapsedMs >= note.endTimeMs then
-					note.status = "resolved"
-					destroyNoteVisual(note)
-				end
+				if elapsedMs >= note.endTimeMs then note.status = "resolved"; destroyNoteVisual(note) end
 			end
 		end
 	end
@@ -11268,6 +11318,14 @@ local preRollDurationConnection = hud:GetAttributeChangedSignal("ChartPreRollDur
 end)
 
 local function getChartElapsedMs()
+	if multiplayerActive then
+		local startAt=tonumber(hud:GetAttribute("MultiplayerAudioStartAt"))
+		if startAt then
+			local elapsed=(Workspace:GetServerTimeNow()-startAt)*1000
+			if elapsed < -preRollDuration*1000 then return nil end
+			return elapsed
+		end
+	end
 	if musicSound.IsPlaying then
 		audioHasStarted = true
 		return musicSound.TimePosition * 1000
@@ -11302,6 +11360,41 @@ print(string.format(
 -- O HUD so inicia o pre-roll depois deste sinal. Assim a selecao de qualidade,
 -- a chart, as notas iniciais e o controlador ficam prontos antes do audio tocar.
 hud:SetAttribute("ChartControllerReady", true)
+
+
+if multiplayerActive and gameplaySync then
+	gameplaySync.OnClientEvent:Connect(function(kind,d)
+		if type(d)~="table" or tonumber(d.sessionId)~=multiplayerSessionId then return end
+		if kind=="OPPONENT_NOTE" then
+			local lane,timeMs=tonumber(d.lane),tonumber(d.timeMs)
+			if not lane or lane<0 or lane>3 or not timeMs then return end
+			for _,n in ipairs(activeNotes) do
+				if not n.isPlayer and n.lane==lane and math.abs(n.timeMs-timeMs)<90 and (n.status=="pending" or n.status=="remoteHolding") then
+					if d.kind=="HIT" then
+						if (tonumber(d.sustainMs) or 0)>80 then
+							n.status="remoteHolding"; animateHitNoteHead(n)
+							if n.holdEndCap and n.holdEndCap.Parent then n.holdEndCap:Destroy() end
+							n.holdEndCap=nil
+						else n.status="resolved"; animateHitNoteHead(n); destroyNoteVisual(n) end
+						opponentNoteHit(lane,false)
+					elseif d.kind=="MISS" then n.status="missed"; flashReceptor(opponentReceptors,lane); destroyNoteVisual(n)
+					else n.status="resolved"; destroyNoteVisual(n) end
+					break
+				end
+			end
+		elseif kind=="MATCH_END" then
+			local winner=tonumber(d.winnerUserId) or 0
+			local won=winner>0 and winner==player.UserId
+			hud:SetAttribute("MatchResult",won and "VICTORY" or (winner>0 and "DEFEAT" or "FINISHED"))
+			failed=true
+			showJudgement(won and "YOU WIN" or (winner>0 and "DEFEATED" or "MATCH FINISHED"),won and Color3.fromRGB(126,255,195) or Color3.fromRGB(255,90,95),combo)
+			if musicSound and musicSound.IsPlaying then musicSound:Pause() end
+		elseif kind=="SYNC_ERROR" then
+			hud:SetAttribute("MatchSyncError",tostring(d.message or "Falha de sincronizacao."))
+			showJudgement("SYNC ERROR",Color3.fromRGB(255,100,100),0)
+		end
+	end)
+end
 
 -- ================================================================
 -- LOOP PRINCIPAL: TEMPO DO AUDIO E FISICA VISUAL DAS NOTAS

@@ -10803,9 +10803,9 @@ hud.Destroying:Connect(function()
 end)
 
 print(string.format(
-	"[COLOSSUS Rhythm] Controlador iniciado. %d notas para o jogador; MARV/SICK/GOOD/OK/BAD: %.1f/%.1f/%d/%d/%d ms; song.speed %.2f; scroll efetivo %.2f; percurso nominal %.0fms; scroll Psych 0.45.",
-	totalPlayerNotes, HIT_WINDOWS.Marvelous, HIT_WINDOWS.Sick, HIT_WINDOWS.Good, HIT_WINDOWS.Ok, HIT_WINDOWS.Bad,
-	baseChartScrollSpeed, baseChartScrollSpeed * scrollSpeedMultiplier, currentTravelMs()
+	"[COLOSSUS Rhythm] Psych 0.6.3 ratings SICK/GOOD/BAD/SHIT: %d/%d/%d/%.1f ms; %d notas; song.speed %.2f; scroll efetivo %.2f; percurso %.0fms.",
+	HIT_WINDOWS.Sick, HIT_WINDOWS.Good, HIT_WINDOWS.Bad, HIT_WINDOWS.Shit,
+	totalPlayerNotes, baseChartScrollSpeed, baseChartScrollSpeed * scrollSpeedMultiplier, currentTravelMs()
 	))
 print("[COLOSSUS NoteHit] Magnet para o centro real do receptor antes da finalizacao visual.")
 print("[COLOSSUS Botplay] Pronto. Pressione L para alternar BOTPLAY.")

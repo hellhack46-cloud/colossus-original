@@ -10062,6 +10062,16 @@ function _RHYTHM.setBotplayEnabled(enabled)
 		end
 		print("[COLOSSUS Botplay] DESATIVADO pelo jogador.")
 	else
+		-- Se o Botplay for ativado no meio de uma sustentacao manual,
+		-- ele assume as caudas ainda pendentes sem quebrar a nota.
+		for lane = 0, 3 do
+			for _, note in ipairs(activeHolds[lane] or {}) do
+				if note.status == "holding" then
+					note.botplayHold = true
+				end
+			end
+			_RHYTHM.refreshHeldLane(lane)
+		end
 		print("[COLOSSUS Botplay] ATIVADO: notas do jogador serao julgadas automaticamente como SICK.")
 	end
 end

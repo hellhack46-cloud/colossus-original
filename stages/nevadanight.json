@@ -1,0 +1,24 @@
+{
+  "boyfriend": [
+    1000,
+    170
+  ],
+  "defaultZoom": 0.7,
+  "girlfriend": [
+    350,
+    150
+  ],
+  "isPixelStage": false,
+  "opponent": [
+    -300,
+    170
+  ],
+  "camera_opponent": [
+    260,
+    0
+  ],
+  "camera_boyfriend": [
+    -240,
+    0
+  ]
+}

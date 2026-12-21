@@ -4165,7 +4165,7 @@ local function montarDadosMenuResultados(d)
 		pontuacao=math.floor(tonumber(d.score) or 0),
 		precisao=math.clamp(tonumber(d.accuracy) or 0,0,100),
 		resultado=resultado,
-		nota=tostring(d.rank or ""),
+		nota=(type(d.rank)=="string" and #d.rank>0) and d.rank or nil,
 		maiorCombo=math.floor(tonumber(d.topCombo) or 0),
 		teclas=math.floor(tonumber(d.keys) or 4),
 		modcharts=d.modcharts==true,

@@ -1,0 +1,116 @@
+{
+	"song": {
+		"events": [
+			[
+				14339.2070484582,
+				[
+					[
+						"Image Flash",
+						"tricky quotes/colossus1",
+						"3"
+					]
+				]
+			],
+			[
+				63502.2026431717,
+				[
+					[
+						"Image Flash",
+						"tricky quotes/colossus2",
+						"2"
+					]
+				]
+			],
+			[
+				65220.2643171805,
+				[
+					[
+						"Image Flash",
+						"tricky quotes/colossus3",
+						"2"
+					]
+				]
+			],
+			[
+				118980.443334778,
+				[
+					[
+						"Change Scroll Speed",
+						"1.07",
+						"0"
+					]
+				]
+			],
+			[
+				134676.645866424,
+				[
+					[
+						"Image Flash",
+						"tricky quotes/colossus4",
+						"3"
+					]
+				]
+			],
+			[
+				186322.215486677,
+				[
+					[
+						"Image Flash",
+						"tricky quotes/colossus5",
+						"2"
+					]
+				]
+			],
+			[
+				240301.023622077,
+				[
+					[
+						"Screen Shake",
+						"0.2,0.05",
+						"0.2,0.05"
+					]
+				]
+			],
+			[
+				255844.788360598,
+				[
+					[
+						"Change Scroll Speed",
+						"1.1",
+						"0"
+					]
+				]
+			],
+			[
+				270659.603175413,
+				[
+					[
+						"Image Flash",
+						"tricky quotes/colossus6",
+						"1"
+					]
+				]
+			],
+			[
+				271647.257496401,
+				[
+					[
+						"Image Flash",
+						"tricky quotes/colossus7",
+						"0.5"
+					]
+				]
+			],
+			[
+				272017.627866771,
+				[
+					[
+						"Image Flash",
+						"tricky quotes/colossus8",
+						"0.5"
+					]
+				]
+			]
+		]
+	}
+}

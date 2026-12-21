@@ -9557,7 +9557,7 @@ local PSYCH_START_HEALTH = 1.0
 local PSYCH_HIT_HEALTH = 0.040
 local PSYCH_MISS_HEALTH = 0.0875
 -- Group custom note state to keep the controller below Luau's 200-register limit.
-local psychSpecialNoteState = { psychSpecialNoteState.hellDrainFrames = 0, psychSpecialNoteState.trickyDrainFrames = 0, psychSpecialNoteState.hotdogHitCount = 0 }
+local psychSpecialNoteState = { hellDrainFrames = 0, trickyDrainFrames = 0, hotdogHitCount = 0 }
 
 local health = PSYCH_START_HEALTH
 local accuracyTotal = 0
